@@ -816,8 +816,35 @@ void request_frame_rate(ANativeWindow* w) {
     nx::log("android: window frame rate %.0f Hz requested (%d%s)", double(hz), int(r), set_always ? ", even if not seamless" : "");
 }
 
+const char* cmd_name(int32_t cmd) {
+    switch (cmd) {
+        case APP_CMD_INIT_WINDOW: return "INIT_WINDOW";
+        case APP_CMD_TERM_WINDOW: return "TERM_WINDOW";
+        case APP_CMD_GAINED_FOCUS: return "GAINED_FOCUS";
+        case APP_CMD_LOST_FOCUS: return "LOST_FOCUS";
+        case APP_CMD_LOW_MEMORY: return "LOW_MEMORY";
+        case APP_CMD_START: return "START";
+        case APP_CMD_RESUME: return "RESUME";
+        case APP_CMD_SAVE_STATE: return "SAVE_STATE";
+        case APP_CMD_PAUSE: return "PAUSE";
+        case APP_CMD_STOP: return "STOP";
+        case APP_CMD_DESTROY: return "DESTROY";
+        case APP_CMD_CONFIG_CHANGED: return "CONFIG_CHANGED";
+        default: return nullptr;
+    }
+}
+
 void on_cmd(android_app* app, int32_t cmd) {
     using namespace nx::plat;
+    // Each step of the activity's life with the wall clock: when the app is closed in the background, nx.log.prev
+    // tells what came before (memguard_android.cpp logs the memory every 30 s with the time too).
+    if (const char* name = cmd_name(cmd)) {
+        char at[16] = "?";
+        time_t now = time(nullptr);
+        struct tm tm_now;
+        if (localtime_r(&now, &tm_now)) strftime(at, sizeof at, "%H:%M:%S", &tm_now);
+        nx::log("android: [%s] APP_CMD_%s", at, name);
+    }
     switch (cmd) {
         case APP_CMD_INIT_WINDOW: {
             // The window is handed out (window_size below waits for it), but shown as visible, with a new generation,

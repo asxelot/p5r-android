@@ -12,6 +12,7 @@
 //   ab               alternates smaps and statm every 160 reads (~40 s), for an A/B inside one run.
 //   off              no guard.
 // Each read is timed; memguard_overlap_ns tells how much of a time window a read covered (the hitch lines).
+#include <time.h>
 #include <unistd.h>
 
 #include <algorithm>
@@ -119,8 +120,13 @@ void start_memory_guard() {
             read_ns += t1 - t0, read_max = std::max(read_max, t1 - t0);
             if (f > peak) peak = f;
             if (++ticks % 12 == 0) {
-                log("memory: %.2f GB %s (peak %.2f GB, limit %.1f GB), read avg %.2f ms, max %.2f ms",
-                    double(f) / double(1ull << 30), smaps ? "Pss (smaps)" : "resident (statm)",
+                // The wall clock too: after the app was closed in the background, the last of these lines says when.
+                char at[16] = "?";
+                time_t now = time(nullptr);
+                struct tm tm_now;
+                if (localtime_r(&now, &tm_now)) strftime(at, sizeof at, "%H:%M:%S", &tm_now);
+                log("memory: [%s%s] %.2f GB %s (peak %.2f GB, limit %.1f GB), read avg %.2f ms, max %.2f ms", at,
+                    window_minimized() ? ", background" : "", double(f) / double(1ull << 30), smaps ? "Pss (smaps)" : "resident (statm)",
                     double(peak) / double(1ull << 30), gb, double(read_ns) / 12e6, double(read_max) / 1e6);
                 read_ns = read_max = 0;
                 log("memory: anon %llu MB, file %llu MB, swapped %llu MB (VmSwap) | system: MemAvailable %llu MB, SwapFree %llu MB",

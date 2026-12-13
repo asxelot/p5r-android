@@ -311,6 +311,7 @@ public class Launcher extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        recordExitReasons();
         // The game's texts and subtitles (runtime language.h): its own language names, as a console lists them.
         options.add(new Option("language", "Idioma de textos y subtítulos", "Text and subtitle language",
                 new String[] {"auto", "en-US", "es", "fr", "de", "it", "ja", "ko", "zh-Hans", "zh-Hant"},
@@ -1055,6 +1056,15 @@ public class Launcher extends Activity {
                 }
             }
 
+            File exits = new File(dataDir(), "exit_reasons.txt");
+            if (exits.exists()) {
+                sb.append("\n=== exit_reasons.txt ===\n");
+                try (BufferedReader br = new BufferedReader(new FileReader(exits))) {
+                    String line;
+                    while ((line = br.readLine()) != null) sb.append(line).append("\n");
+                }
+            }
+
             try (FileWriter fw = new FileWriter(out)) {
                 fw.write(sb.toString());
             }
@@ -1073,6 +1083,33 @@ public class Launcher extends Activity {
         } catch (Exception e) {
             Toast.makeText(this, t("Error al exportar registros: " + e.getMessage(),
                     "Error exporting logs: " + e.getMessage()), Toast.LENGTH_LONG).show();
+        }
+    }
+
+    // Why Android ended the app's earlier processes (killed in the background, low memory, a crash...): the ones not
+    // written yet go to exit_reasons.txt in the data folder, which the log export includes. When the game closes on
+    // its own, this says who closed it; nx.log.prev tells what the game was doing then.
+    void recordExitReasons() {
+        if (Build.VERSION.SDK_INT < 30) return;
+        try {
+            android.app.ActivityManager am = getSystemService(android.app.ActivityManager.class);
+            if (am == null) return;
+            List<android.app.ApplicationExitInfo> infos = am.getHistoricalProcessExitReasons(getPackageName(), 0, 0);
+            long last = prefs().getLong("exit_reason_at", 0), newest = last;
+            StringBuilder sb = new StringBuilder();
+            for (int i = infos.size() - 1; i >= 0; i--) {  // newest first in the list: written oldest first
+                android.app.ApplicationExitInfo e = infos.get(i);
+                if (e.getTimestamp() <= last) continue;
+                newest = Math.max(newest, e.getTimestamp());
+                sb.append(new java.util.Date(e.getTimestamp())).append("  ").append(e).append('\n');
+            }
+            if (sb.length() == 0) return;
+            try (FileWriter fw = new FileWriter(new File(dataDir(), "exit_reasons.txt"), true)) {
+                fw.write(sb.toString());
+            }
+            prefs().edit().putLong("exit_reason_at", newest).apply();
+        } catch (Exception e) {
+            // no data folder access yet: the reasons stay with Android until the next start
         }
     }
 
