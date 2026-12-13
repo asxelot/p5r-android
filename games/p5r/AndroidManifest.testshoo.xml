@@ -22,6 +22,7 @@
     <application
         android:label="Persona 5 Royal Test Shoo"
         android:requestLegacyExternalStorage="true"
+        android:allowBackup="false"
         android:hasCode="true"
         android:extractNativeLibs="true"
         android:debuggable="true"

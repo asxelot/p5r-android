@@ -3,7 +3,10 @@
      (games/p5r/java: Launcher.java, which writes config.txt). The game data from the player's own dump (exefs/,
      extract/romfs/, spirv/: games/p5r/tools/prepare_data.ps1) lives in Internal storage/Persona 5 Royal, which needs
      all-files access. The native build (NX_NCE, build_android.cmd -Nce) holds no game code: it runs exefs/ as it is.
-     The recompiled build (analysis/ and the game's code compiled in) is private to the owner of the game. -->
+     The recompiled build (analysis/ and the game's code compiled in) is private to the owner of the game.
+     allowBackup="false": Android's full backup (once a day, charging and idle, the screen off) kills the app's process
+     when it is done, the game with it, even while it is in front; and there is nothing to back up (the saves and the
+     data live in Internal storage, not in the app's own files). -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="io.github.p5rrecomp"
     android:versionCode="22"
@@ -22,6 +25,7 @@
     <application
         android:label="P5R"
         android:requestLegacyExternalStorage="true"
+        android:allowBackup="false"
         android:hasCode="true"
         android:extractNativeLibs="true"
         android:debuggable="true"
