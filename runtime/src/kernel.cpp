@@ -478,8 +478,26 @@ static void write_meminfo(uint64_t p, const VmInfo& v) {
     st<uint32_t>(p + 36, 0);
 }
 
+// In the background (plat::hold_in_background: Android, no window) the game holds at its present, but its other
+// threads went on waking on their timers (sleeps and timed waits, ~8% of a core on a Retroid Pocket 5). Android
+// kills a cached app past 2% of a core once it has been in the background 15 minutes ("excessive cpu"), so such a
+// thread holds here too, before it sleeps or waits, until the window is back: the whole game pauses as a console
+// asleep. A wait with no timeout costs nothing and is left alone (its signaler holds here anyway).
+static bool holds_in_background(uint32_t imm, const CPU& c) {
+    switch (imm) {
+        case 0x0B: return true;                       // SleepThread, yields included
+        case 0x18: return int64_t(c.x[3]) >= 0;       // WaitSynchronization with a timeout
+        case 0x1C: return int64_t(c.x[3]) >= 0;       // WaitProcessWideKeyAtomic with a timeout
+        case 0x34: return int64_t(c.x[3]) >= 0;       // WaitForAddress with a timeout
+        default: return false;
+    }
+}
+
 static void svc_impl(CPU& c, uint32_t imm, uint64_t pc) {
     if (g_trace) log("svc %#x from %s", imm, describe(pc).c_str());
+    if (holds_in_background(imm, c) && plat::hold_in_background()) {
+        while (plat::hold_in_background()) plat::sleep_ns(100'000'000);
+    }
     uint32_t rc = 0;
     switch (imm) {
         case 0x01: {  // SetHeapSize(size) -> addr
